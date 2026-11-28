@@ -21,7 +21,7 @@ public class OsuData{
         clap    = synth("clap", 1500f, 0.06f, 0.9f);
     }
 
-    public static int offset(){ return Core.settings.getInt("osu-offset", 0); }        // универсальный офсет, мс
+    public static int offset(){ return Core.settings.getInt("osu-offset", 0); }
     public static float dim(){ return Core.settings.getInt("osu-dim", 70) / 100f; }
 
     public static float musicVol(){ return Core.settings.getInt("osu-music", 80) / 100f; }

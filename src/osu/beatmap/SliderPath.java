@@ -17,11 +17,9 @@ public class SliderPath{
         }else if(type == 'C'){
             catmull(anchors, raw);
         }else if(type == 'P' && anchors.size == 3 && perfect(anchors, raw)){
-            // готово
         }else{
             bezier(anchors, raw);
         }
-        // защита: вырожденная/NaN кривая -> видимая прямая от старта
         if(raw.size < 2 || !finite(raw)){
             raw.clear();
             Vec2 start = anchors.first().cpy();

@@ -19,6 +19,7 @@ public class OsuBeatmap{
     public float hp = 5, cs = 5, od = 5, ar = -1, sliderMult = 1.4f, tickRate = 1, leniency = 0.7f;
     public Seq<Timing> timing = new Seq<>();
     public Seq<Hit> objects = new Seq<>();
+
     // производные
     public float radius, scale, preempt, fadeIn, w300, w100, w50, drainSec;
     public int diffMult;
@@ -159,7 +160,6 @@ public class OsuBeatmap{
                 Log.warn("osu: пропущена строка '@': @", line, e.getMessage());
             }
         }
-        // дефолты и клампы как в LegacyBeatmapDecoder
         if(b.ar < 0) b.ar = b.od;
         b.hp = Mathf.clamp(b.hp, 0, 10); b.cs = Mathf.clamp(b.cs, 0, 10);
         b.od = Mathf.clamp(b.od, 0, 10); b.ar = Mathf.clamp(b.ar, 0, 10);
@@ -167,7 +167,7 @@ public class OsuBeatmap{
         b.tickRate = Mathf.clamp(b.tickRate, 0.5f, 8f);
         if(metaOnly) return b;
 
-        b.objects.sort((x, y) -> Float.compare(x.time, y.time)); // стабильная сортировка
+        b.objects.sort((x, y) -> Float.compare(x.time, y.time));
         b.compute();
         return b;
     }
@@ -199,7 +199,7 @@ public class OsuBeatmap{
             h.type = SPINNER;
             h.end = Float.parseFloat(p[5]) + off;
             h.x = 256; h.y = 192;
-        }else return; // mania hold и пр.
+        }else return;
         String hs = h.type == CIRCLE ? (p.length > 5 ? p[5] : "") : h.type == SLIDER ? (p.length > 10 ? p[10] : "") : (p.length > 6 ? p[6] : "");
         if(!hs.isEmpty()){
             String[] s = hs.split(":");
@@ -248,7 +248,7 @@ public class OsuBeatmap{
                 h.end = h.time + h.spanDur * h.spans;
                 Vec2 e = h.path.at(h.pxLen);
                 h.ex = e.x; h.ey = e.y;
-                // тики: сетка beatLen/tickRate внутри каждого спана
+
                 float interval = beat / tickRate;
                 for(int s = 0; s < h.spans; s++){
                     for(float t = interval; t < h.spanDur - 10f; t += interval){
@@ -287,7 +287,6 @@ public class OsuBeatmap{
         }
     }
 
-    /** Обратный проход stable-стекинга (OsuBeatmapProcessor, STACK_DISTANCE=3). */
     void applyStacking(){
         Seq<Hit> o = objects;
         for(Hit h : o) h.stack = 0;

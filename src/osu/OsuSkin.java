@@ -38,7 +38,7 @@ public class OsuSkin{
         current.spinnerCircle    = reg("spinner-circle");
         current.spinnerApproach  = reg("spinner-approachcircle");
         current.sliderScorePoint = reg("sliderscorepoint");
-        
+
         current.combobreak = loadSound("combobreak");
         current.applause   = loadSound("applause");
         current.failsound  = loadSound("failsound");
@@ -64,7 +64,7 @@ public class OsuSkin{
         }
         return null;
     }
-    /** Звук скина по имени файла (без .wav), с кэшем. null — нет в скине. */
+
     public static Sound sound(String name){
         if(sounds.containsKey(name)) return sounds.get(name);
         Sound s = null;
@@ -74,7 +74,6 @@ public class OsuSkin{
         return s;
     }
 
-    /** Кастомный звук из папки карты. */
     public static void playFile(Fi f, float vol){
         String k = f.path();
         if(!sounds.containsKey(k)) sounds.put(k, Core.audio.newSound(f));
