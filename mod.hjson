@@ -1,0 +1,23 @@
+#the mod name as displayed in-game
+displayName: "osu!Mindustry"
+
+#the internal name of your mod
+name: "kernelit-osu-mindustry"
+
+#your name
+author: "Kernelit"
+
+#the fully qualified main class of the mod
+main: "osu.OsuMod"
+
+#the mod description as seen in the mod dialog
+description: "osu in mindustry"
+
+#the mod version
+version: 0.1
+
+#the minimum game build required to run this mod
+minGameVersion: 160.3
+
+#this is a java mod
+java: true
