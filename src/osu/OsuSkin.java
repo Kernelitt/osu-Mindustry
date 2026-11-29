@@ -1,6 +1,6 @@
 package osu;
 
-import arc.Core;
+import arc.*;
 import arc.audio.Sound;
 import arc.files.Fi;
 import arc.graphics.Texture;
@@ -10,44 +10,126 @@ import arc.struct.ObjectMap;
 import arc.struct.Seq;
 
 public class OsuSkin{
-    public TextureRegion hitcircle, hitcircleoverlay, approachcircle, cursor, sliderball, followcircle,
-        reversearrow, hit300, hit100, hit50, hit0, lighting, spinnerBackground, spinnerCircle, spinnerApproach,sliderScorePoint;
+    public String name = "default";
+    
+    // Hit objects
+    public TextureRegion hitcircle, hitcircleoverlay, approachcircle;
+    public TextureRegion sliderball, followcircle, reversearrow, sliderScorePoint;
+    // Spinner
+    public TextureRegion spinnerBackground, spinnerCircle, spinnerApproach, spinnerMiddle, spinnerBottom;
+    // Judgements
+    public TextureRegion hit300, hit100, hit50, hit0;
+    public TextureRegion lighting;
+    // Cursor
+    public TextureRegion cursor, cursortrail, cursormiddle;
+    // HUD - Score digits
+    public TextureRegion[] scoreDigits = new TextureRegion[10];
+    public TextureRegion scoreComma, scoreDot, scorePercent, scoreX;
+    // HUD - Combo digits
+    public TextureRegion[] comboDigits = new TextureRegion[10];
+    // HUD - Score bar
+    public TextureRegion scorebarBg, scorebarColour, scorebarMarker, scorebarKi;
+    // Key overlay
+    public TextureRegion keyOverlayLeft, keyOverlayRight;
+    public TextureRegion keyOverlayLeftDown, keyOverlayRightDown;
+    // Sounds
     public Sound combobreak, applause, failsound;
+
     public Seq<Texture> textures = new Seq<>();
     public static OsuSkin current = new OsuSkin();
     static ObjectMap<String, Sound> sounds = new ObjectMap<>();
+    static Seq<String> availableSkins = new Seq<>();
 
     public static Fi dir(){ return OsuData.root.child("skin"); }
+    public static Fi skinsDir(){ return OsuData.root.child("skins"); }
 
     public static void load(){
+        loadSkin(Core.settings.getString("osu-skin", "default"));
+    }
+
+    public static void loadSkin(String skinName){
         current.dispose();
         current = new OsuSkin();
-        current.hitcircle        = reg("hitcircle");
-        current.hitcircleoverlay = reg("hitcircleoverlay");
-        current.approachcircle   = reg("approachcircle");
-        current.cursor           = reg("cursor");
-        current.sliderball       = reg("sliderb0");
-        current.followcircle     = reg("sliderfollowcircle");
-        current.reversearrow     = reg("reversearrow");
-        current.hit300           = reg("hit300");
-        current.hit100           = reg("hit100");
-        current.hit50            = reg("hit50");
-        current.hit0             = reg("hit0");
-        current.lighting         = reg("lighting");
-        current.spinnerBackground = reg("spinner-background");
-        current.spinnerCircle    = reg("spinner-circle");
-        current.spinnerApproach  = reg("spinner-approachcircle");
-        current.sliderScorePoint = reg("sliderscorepoint");
-
-        current.combobreak = loadSound("combobreak");
-        current.applause   = loadSound("applause");
-        current.failsound  = loadSound("failsound");
+        current.name = skinName;
+        
+        Fi skinDir = skinName.equals("default") ? dir() : skinsDir().child(skinName);
+        
+        // Core gameplay
+        current.hitcircle = reg(skinDir, "hitcircle");
+        current.hitcircleoverlay = reg(skinDir, "hitcircleoverlay");
+        current.approachcircle = reg(skinDir, "approachcircle");
+        current.cursor = reg(skinDir, "cursor");
+        current.cursortrail = reg(skinDir, "cursortrail");
+        current.cursormiddle = reg(skinDir, "cursormiddle");
+        current.sliderball = reg(skinDir, "sliderb0");
+        current.followcircle = reg(skinDir, "sliderfollowcircle");
+        current.reversearrow = reg(skinDir, "reversearrow");
+        current.sliderScorePoint = reg(skinDir, "sliderscorepoint");
+        
+        // Spinner
+        current.spinnerBackground = reg(skinDir, "spinner-background");
+        current.spinnerCircle = reg(skinDir, "spinner-circle");
+        current.spinnerApproach = reg(skinDir, "spinner-approachcircle");
+        current.spinnerMiddle = reg(skinDir, "spinner-middle");
+        current.spinnerBottom = reg(skinDir, "spinner-bottom");
+        
+        // Judgements
+        current.hit300 = reg(skinDir, "hit300");
+        current.hit100 = reg(skinDir, "hit100");
+        current.hit50 = reg(skinDir, "hit50");
+        current.hit0 = reg(skinDir, "hit0");
+        current.lighting = reg(skinDir, "lighting");
+        
+        // Score digits
+        for(int i = 0; i < 10; i++){
+            current.scoreDigits[i] = reg(skinDir, "score-" + i);
+        }
+        current.scoreComma = reg(skinDir, "score-comma");
+        current.scoreDot = reg(skinDir, "score-dot");
+        current.scorePercent = reg(skinDir, "score-percent");
+        current.scoreX = reg(skinDir, "score-x");
+        
+        // Combo digits
+        for(int i = 0; i < 10; i++){
+            current.comboDigits[i] = reg(skinDir, "combo-" + i);
+        }
+        
+        // Score bar
+        current.scorebarBg = reg(skinDir, "scorebar-bg");
+        current.scorebarColour = reg(skinDir, "scorebar-colour");
+        current.scorebarMarker = reg(skinDir, "scorebar-marker");
+        current.scorebarKi = reg(skinDir, "scorebar-ki");
+        
+        // Key overlay
+        current.keyOverlayLeft = reg(skinDir, "main1");
+        current.keyOverlayRight = reg(skinDir, "main2");
+        current.keyOverlayLeftDown = reg(skinDir, "main1d");
+        current.keyOverlayRightDown = reg(skinDir, "main2d");
+        
+        // Sounds
+        current.combobreak = loadSound(skinDir, "combobreak");
+        current.applause = loadSound(skinDir, "applause");
+        current.failsound = loadSound(skinDir, "failsound");
+        
         sounds.clear();
     }
 
-    static TextureRegion reg(String name){
+    public static Seq<String> getAvailableSkins(){
+        availableSkins.clear();
+        availableSkins.add("default");
+        if(skinsDir().exists()){
+            for(Fi skin : skinsDir().list()){
+                if(skin.isDirectory()){
+                    availableSkins.add(skin.name());
+                }
+            }
+        }
+        return availableSkins;
+    }
+
+    static TextureRegion reg(Fi skinDir, String name){
         for(String n : new String[]{name + "@2x", name}){
-            Fi f = dir().child(n + ".png");
+            Fi f = skinDir.child(n + ".png");
             if(f.exists()){
                 Texture t = new Texture(f);
                 t.setFilter(TextureFilter.linear, TextureFilter.linear);
@@ -57,9 +139,10 @@ public class OsuSkin{
         }
         return null;
     }
-    static Sound loadSound(String base){
+
+    static Sound loadSound(Fi skinDir, String base){
         for(String ext : new String[]{".mp3", ".wav", ".ogg"}){
-            Fi f = dir().child(base + ext);
+            Fi f = skinDir.child(base + ext);
             if(f.exists()) return Core.audio.newSound(f);
         }
         return null;
@@ -68,7 +151,8 @@ public class OsuSkin{
     public static Sound sound(String name){
         if(sounds.containsKey(name)) return sounds.get(name);
         Sound s = null;
-        Fi f = dir().child(name + ".wav");
+        Fi skinDir = current.name.equals("default") ? dir() : skinsDir().child(current.name);
+        Fi f = skinDir.child(name + ".wav");
         if(f.exists()) s = Core.audio.newSound(f);
         sounds.put(name, s);
         return s;
@@ -79,6 +163,26 @@ public class OsuSkin{
         if(!sounds.containsKey(k)) sounds.put(k, Core.audio.newSound(f));
         Sound s = sounds.get(k);
         if(s != null) s.play(vol);
+    }
+
+    public static float drawDigits(TextureRegion[] digits, String text, float x, float y, float charHeight, float alpha){
+        float cx = x;
+        for(int i = 0; i < text.length(); i++){
+            char c = text.charAt(i);
+            TextureRegion r = null;
+            if(c >= '0' && c <= '9' && digits[c - '0'] != null){
+                r = digits[c - '0'];
+            }
+            if(r != null){
+                float w = charHeight * (r.width / (float)r.height);
+                arc.graphics.g2d.Draw.color(1, 1, 1, alpha);
+                arc.graphics.g2d.Draw.rect(r, cx + w / 2f, y, w, charHeight);
+                cx += w;
+            }else{
+                cx += charHeight * 0.5f;
+            }
+        }
+        return cx - x;
     }
 
     public void dispose(){

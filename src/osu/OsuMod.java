@@ -16,7 +16,7 @@ public class OsuMod extends Mod{
         Events.on(ClientLoadEvent.class, e -> {
             OsuData.init();
             select = new OsuSelect();
-            ui.menufrag.addButton("osu!", Icon.play, () -> select.show());
+            ui.menufrag.addButton("osu!", Icon.play, () -> select.open());
         });
     }
 }

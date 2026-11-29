@@ -38,30 +38,64 @@ public class OsuData{
 
     public static boolean noFail(){ return Core.settings.getBool("osu-nofail", true); }
 
-    /** Процедурный WAV (свои звуки, без ассетов osu!). later: импорт .osk */
     static Sound synth(String name, float freq, float dur, float noise){
         try{
             Fi f = root.child("cache").child(name + ".wav");
             if(!f.exists()){
+                f.parent().mkdirs();
                 int sr = 44100, n = (int)(sr * dur);
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
-                DataOutputStream d = new DataOutputStream(new BufferedOutputStream(out));
                 int bytes = n * 2;
-                d.writeBytes("RIFF"); writeInt(d, 36 + bytes); d.writeBytes("WAVEfmt ");
-                writeInt(d, 16); d.writeShort(1); d.writeShort(1); writeInt(d, sr);
-                writeInt(d, sr * 2); d.writeShort(2); d.writeShort(16);
-                d.writeBytes("data"); writeInt(d, bytes);
+
+                // RIFF header
+                out.write("RIFF".getBytes("US-ASCII"));
+                writeLE32(out, 36 + bytes);
+                out.write("WAVE".getBytes("US-ASCII"));
+
+                // fmt chunk
+                out.write("fmt ".getBytes("US-ASCII"));
+                writeLE32(out, 16);        // chunk size
+                writeLE16(out, 1);         // PCM
+                writeLE16(out, 1);         // mono
+                writeLE32(out, sr);        // sample rate
+                writeLE32(out, sr * 2);    // byte rate
+                writeLE16(out, 2);         // block align
+                writeLE16(out, 16);        // bits per sample
+
+                // data chunk
+                out.write("data".getBytes("US-ASCII"));
+                writeLE32(out, bytes);
+
                 java.util.Random r = new java.util.Random(name.hashCode());
                 for(int i = 0; i < n; i++){
-                    float t = i / (float)sr, env = (float)Math.exp(-t * 55f);
-                    float v = (float)Math.sin(t * freq * Math.PI * 2) * (1 - noise) + (r.nextFloat() * 2 - 1) * noise;
-                    d.writeShort(Short.reverseBytes((short)(v * env * 12000)));
+                    float t = i / (float)sr;
+                    float env = (float)Math.exp(-t * 55f);
+                    float v = (float)Math.sin(t * freq * Math.PI * 2) * (1 - noise)
+                            + (r.nextFloat() * 2 - 1) * noise;
+                    writeLE16(out, (short)(v * env * 12000));
                 }
-                d.flush();
-                try(OutputStream os = f.write(false)){ os.write(out.toByteArray()); }
+
+                try(OutputStream os = f.write(false)){
+                    os.write(out.toByteArray());
+                }
             }
             return Core.audio.newSound(f);
-        }catch(Exception e){ return new Sound(); }
+        }catch(Exception e){
+            return new Sound();
+        }
     }
-    static void writeInt(DataOutputStream d, int v) throws IOException{ d.writeInt(Integer.reverseBytes(v)); }
+
+    // Записывает 32-битное little-endian значение
+    static void writeLE32(ByteArrayOutputStream out, int v){
+        out.write(v & 0xFF);
+        out.write((v >> 8) & 0xFF);
+        out.write((v >> 16) & 0xFF);
+        out.write((v >> 24) & 0xFF);
+    }
+
+    // Записывает 16-битное little-endian значение
+    static void writeLE16(ByteArrayOutputStream out, int v){
+        out.write(v & 0xFF);
+        out.write((v >> 8) & 0xFF);
+    }
 }

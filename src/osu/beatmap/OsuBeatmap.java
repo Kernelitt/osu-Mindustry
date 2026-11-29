@@ -10,6 +10,9 @@ import arc.graphics.g2d.TextureRegion;
 public class OsuBeatmap{
     public static final int CIRCLE = 0, SLIDER = 1, SPINNER = 2;
     public static class Break{ public float start, end; }
+    public float starRating = 0;
+    public float aimDifficulty = 0;
+    public float speedDifficulty = 0;
     public int defaultSampleSet = 1;
     public Seq<Break> breaks = new Seq<>();
 
@@ -44,6 +47,7 @@ public class OsuBeatmap{
         public int comboSkip, colorIdx, comboNum, hitSound;
         public float stack;
         public float rotVis;
+        public float spinnerVel, lastInput = -99999;
         // slider
         public SliderPath path;
         public int spans = 1;
@@ -153,7 +157,7 @@ public class OsuBeatmap{
                         b.timing.add(t);
                     }
                     case "[HitObjects]" -> {
-                        if(!metaOnly) b.parseObject(line, off);
+                        b.parseObject(line, off, !metaOnly);
                     }
                 }
             }catch(Throwable e){
@@ -164,15 +168,20 @@ public class OsuBeatmap{
         b.hp = Mathf.clamp(b.hp, 0, 10); b.cs = Mathf.clamp(b.cs, 0, 10);
         b.od = Mathf.clamp(b.od, 0, 10); b.ar = Mathf.clamp(b.ar, 0, 10);
         b.sliderMult = Mathf.clamp(b.sliderMult, 0.4f, 3.6f);
-        b.tickRate = Mathf.clamp(b.tickRate, 0.5f, 8f);
-        if(metaOnly) return b;
+        b.scale = (1f - 0.7f * (b.cs - 5) / 5f) / 2f;
+        b.radius = 64f * b.scale;
 
+        if(metaOnly){
+            b.objects.sort((x, y) -> Float.compare(x.time, y.time));
+            b.calculateStarRating();
+            return b;
+        }
         b.objects.sort((x, y) -> Float.compare(x.time, y.time));
         b.compute();
         return b;
     }
 
-    void parseObject(String line, int off){
+    void parseObject(String line, int off, boolean full){
         String[] p = line.split(",");
         Hit h = new Hit();
         h.x = Float.parseFloat(p[0]); h.y = Float.parseFloat(p[1]);
@@ -194,7 +203,13 @@ public class OsuBeatmap{
             }
             h.spans = Math.max(1, Integer.parseInt(p[6]));
             h.pxLen = Float.parseFloat(p[7]);
-            h.path = new SliderPath(anchors, curve[0].charAt(0), h.pxLen);
+            // Кривую строим только в полном режиме
+            if(full){
+                h.path = new SliderPath(anchors, curve[0].charAt(0), h.pxLen);
+            }
+            // Для расчёта звёзд сохраняем последнюю точку как конец
+            h.ex = anchors.peek().x;
+            h.ey = anchors.peek().y;
         }else if((type & 8) != 0){
             h.type = SPINNER;
             h.end = Float.parseFloat(p[5]) + off;
@@ -231,6 +246,92 @@ public class OsuBeatmap{
         float sv = 1;
         for(Timing t : timing){ if(t.time > time) break; if(!t.red) sv = t.sv; }
         return sv;
+    }
+
+    public void calculateStarRating(){
+        if(objects.size < 2){
+            starRating = aimDifficulty = speedDifficulty = 0;
+            return;
+        }
+
+        float normRadius = radius > 0 ? radius / 54.4f : 1f;
+        
+        double sumAimStrainSq = 0;
+        double sumSpeedStrainSq = 0;
+        
+        for(int i = 1; i < objects.size; i++){
+            Hit prev = objects.get(i - 1);
+            Hit curr = objects.get(i);
+            
+            float timeDelta = curr.time - prev.time;
+            if(timeDelta <= 0) continue;
+            
+            // Позиции: конец предыдущего -> начало текущего
+            float prevX, prevY;
+            if(prev.type == SLIDER){
+                prevX = prev.ex; prevY = prev.ey;
+            }else if(prev.type == SPINNER){
+                prevX = 256; prevY = 192;
+            }else{
+                prevX = prev.x; prevY = prev.y;
+            }
+            
+            float currX = curr.x, currY = curr.y;
+            if(curr.type == SPINNER){
+                currX = 256; currY = 192;
+            }
+            
+            float dx = currX - prevX;
+            float dy = currY - prevY;
+            float distance = (float)Math.sqrt(dx * dx + dy * dy);
+            
+            // === AIM STRAIN ===
+            if(prev.type != SPINNER && curr.type != SPINNER){
+                // Базовый strain: расстояние / время * нормализованный радиус
+                double aimStrain = (distance / Math.max(timeDelta, 50)) * normRadius * 10.0;
+                
+                // Бонус за джампы (большие расстояния)
+                if(distance > radius * 2){
+                    aimStrain *= 1.3;
+                }
+                
+                // Бонус за слайдеры (сложнее целиться)
+                if(prev.type == SLIDER || curr.type == SLIDER){
+                    aimStrain *= 1.2;
+                }
+                
+                sumAimStrainSq += aimStrain * aimStrain;
+            }
+            
+            // === SPEED STRAIN ===
+            double speedStrain = 1000.0 / Math.max(timeDelta, 50);
+            
+            // Бонус за равномерные стримы
+            if(i >= 2){
+                Hit prev2 = objects.get(i - 2);
+                float td2 = prev.time - prev2.time;
+                if(td2 > 0 && Math.abs(timeDelta - td2) < 40){
+                    speedStrain *= 1.15;
+                }
+            }
+            
+            sumSpeedStrainSq += speedStrain * speedStrain;
+        }
+        
+        // === КОНВЕРТАЦИЯ В RATING ===
+        // Эмпирические коэффициенты для получения реалистичных оценок
+        double aimRating = Math.sqrt(sumAimStrainSq) * 0.029;
+        double speedRating = Math.sqrt(sumSpeedStrainSq) * 0.03;
+        
+        // === STAR RATING ===
+        starRating = (float)Math.sqrt(aimRating * aimRating + speedRating * speedRating);
+        
+        // Сохраняем промежуточные значения для отображения
+        aimDifficulty = (float)aimRating;
+        speedDifficulty = (float)speedRating;
+        
+        // Нормализация в диапазон 0-10
+        starRating = Mathf.clamp(starRating, 0, 10);
     }
 
     void compute(){
@@ -281,6 +382,7 @@ public class OsuBeatmap{
             h.comboNum = ++num;
         }
         applyStacking();
+        calculateStarRating();
         if(objects.size > 0){
             drainSec = Math.max(1, (objects.peek().end() - objects.first().time) / 1000f);
             diffMult = Math.round((hp + cs + od + Mathf.clamp(objects.size / drainSec * 8f, 0, 16)) / 38f * 5f);
@@ -290,7 +392,7 @@ public class OsuBeatmap{
     void applyStacking(){
         Seq<Hit> o = objects;
         for(Hit h : o) h.stack = 0;
-        if(format < 6) return; // TODO: старый алгоритм для v<6 (редкость)
+        if(format < 6) return;
         float threshold = (int)preempt * leniency;
         for(int i = o.size - 1; i > 0; i--){
             Hit I = o.get(i);
