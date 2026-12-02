@@ -372,7 +372,9 @@ public class OsuBeatmap{
                 h.ticks.add(tail);
             }
             if(h.type == SPINNER){
-                h.rotReq = (h.end - h.time) / 1000f * (3f + 0.4f * od); // stable: 3..7 об/с
+                float dur = (h.end - h.time) / 1000f;
+                float rps = od < 5 ? 1.5f + 0.2f * od : 1.25f + 0.25f * od;
+                h.rotReq = dur * rps + 0.5f;
             }
             if(h.newCombo || h.type == SPINNER || color == 0 && num == 0){
                 if(h.newCombo) color += 1 + h.comboSkip;

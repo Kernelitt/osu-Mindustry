@@ -8,6 +8,7 @@ import arc.graphics.Texture.TextureFilter;
 import arc.graphics.g2d.TextureRegion;
 import arc.struct.ObjectMap;
 import arc.struct.Seq;
+import osu.skin.SkinConfig;
 
 public class OsuSkin{
     public String name = "default";
@@ -27,13 +28,17 @@ public class OsuSkin{
     public TextureRegion scoreComma, scoreDot, scorePercent, scoreX;
     // HUD - Combo digits
     public TextureRegion[] comboDigits = new TextureRegion[10];
-    // HUD - Score bar
-    public TextureRegion scorebarBg, scorebarColour, scorebarMarker, scorebarKi;
     // Key overlay
     public TextureRegion keyOverlayLeft, keyOverlayRight;
     public TextureRegion keyOverlayLeftDown, keyOverlayRightDown;
     // Sounds
     public Sound combobreak, applause, failsound;
+
+    public SkinConfig config = new SkinConfig();
+    public TextureRegion scorebarBg, scorebarColour, scorebarMarker, scorebarKi, scorebarKiDanger, scorebarKiDanger2;
+    public TextureRegion[] scorebarColourFrames, sliderBallFrames, hit300Frames, hit100Frames, hit50Frames, hit0Frames;
+    public TextureRegion sliderBallNd, sliderBallSpec;
+    public TextureRegion[] hitCircleDigits = new TextureRegion[10];
 
     public Seq<Texture> textures = new Seq<>();
     public static OsuSkin current = new OsuSkin();
@@ -51,7 +56,8 @@ public class OsuSkin{
         current.dispose();
         current = new OsuSkin();
         current.name = skinName;
-        
+        current.config = SkinConfig.parse(dir().child("skin.ini"));
+
         Fi skinDir = skinName.equals("default") ? dir() : skinsDir().child(skinName);
         
         // Core gameplay
@@ -61,7 +67,9 @@ public class OsuSkin{
         current.cursor = reg(skinDir, "cursor");
         current.cursortrail = reg(skinDir, "cursortrail");
         current.cursormiddle = reg(skinDir, "cursormiddle");
-        current.sliderball = reg(skinDir, "sliderb0");
+        current.sliderBallFrames = frames("sliderb", false);
+        current.sliderBallNd   = reg("sliderb-nd");
+        current.sliderBallSpec = reg("sliderb-spec");
         current.followcircle = reg(skinDir, "sliderfollowcircle");
         current.reversearrow = reg(skinDir, "reversearrow");
         current.sliderScorePoint = reg(skinDir, "sliderscorepoint");
@@ -93,13 +101,17 @@ public class OsuSkin{
         for(int i = 0; i < 10; i++){
             current.comboDigits[i] = reg(skinDir, "combo-" + i);
         }
-        
+
+        for(int i = 0; i < 10; i++) current.hitCircleDigits[i] = reg(skinDir, current.config.hitCirclePrefix + "-" + i);
+
         // Score bar
-        current.scorebarBg = reg(skinDir, "scorebar-bg");
-        current.scorebarColour = reg(skinDir, "scorebar-colour");
-        current.scorebarMarker = reg(skinDir, "scorebar-marker");
-        current.scorebarKi = reg(skinDir, "scorebar-ki");
-        
+        current.scorebarColour  = reg(skinDir, "scorebar-colour");
+        current.scorebarMarker  = reg(skinDir, "scorebar-marker");
+        current.scorebarKi      = reg(skinDir, "scorebar-ki");
+        current.scorebarKiDanger = reg(skinDir, "scorebar-kidanger");
+        current.scorebarKiDanger2 = reg(skinDir, "scorebar-kidanger2");
+        current.scorebarColourFrames = frames("scorebar-colour", true);
+
         // Key overlay
         current.keyOverlayLeft = reg(skinDir, "main1");
         current.keyOverlayRight = reg(skinDir, "main2");
@@ -183,6 +195,20 @@ public class OsuSkin{
             }
         }
         return cx - x;
+    }
+
+    static TextureRegion reg(String name){
+        return reg(dir(), name);
+    }
+
+    static TextureRegion[] frames(String base, boolean dash){
+        Seq<TextureRegion> out = new Seq<>();
+        for(int i = 0; i < 64; i++){
+            TextureRegion r = reg(base + (dash ? "-" : "") + i);
+            if(r == null) break;
+            out.add(r);
+        }
+        return out.size == 0 ? null : out.toArray(TextureRegion.class);
     }
 
     public void dispose(){

@@ -70,13 +70,82 @@ public class OsuSelect extends Table{
         touchable = Touchable.enabled;
 
         buildUI();
-
+        OsuSkin.load();
         addListener(new InputListener(){
             @Override public boolean keyDown(InputEvent e, KeyCode k){
                 if(k == KeyCode.escape){ close(); return true; }
                 return false;
             }
         });
+    }
+
+static String defaultOsuPath(){
+    if(arc.util.OS.isWindows){
+        String app = System.getenv("LOCALAPPDATA");
+        return app == null ? "" : app + "/osu!";
+    }
+    if(arc.util.OS.isMac) return "/Applications/osu!.app/Contents/Resources";
+    return System.getProperty("user.home") + "/.local/share/osu";
+}
+
+    void scanOsuFolder(){
+        BaseDialog d = new BaseDialog("Import from osu!stable");
+        d.cont.add("osu!stable directory").row();
+        TextField path = d.cont.field(Core.settings.getString("osu-path", defaultOsuPath()), t -> {}).width(520f).get();
+        d.cont.row();
+        d.buttons.button("Scan", () -> {
+            String p = path.getText();
+            Core.settings.put("osu-path", p);
+            d.hide();
+            ui.loadAnd(() -> doScan(p));
+        }).size(200f, 60f);
+        d.buttons.button("Cancel", d::hide).size(160f, 60f);
+        d.show();
+    }
+
+    void doScan(String root){
+        Fi osu = Core.files.absolute(root);
+        if(!osu.exists()){ ui.showErrorMessage("Папка не найдена: " + root); return; }
+        int sets = 0, skins = 0;
+        Fi songs = osu.child("Songs");
+        if(songs.exists()){
+            for(Fi set : songs.list()){
+                if(!set.isDirectory()) continue;
+                Fi dest = OsuData.beatmaps.child(set.name());
+                if(dest.exists()) continue;
+                dest.mkdirs();
+                for(Fi f : set.list()){
+                    if(f.isDirectory()) continue;
+                    String e = f.extension().toLowerCase();
+                    if(e.equals("osu") || e.equals("osb") || e.equals("mp3") || e.equals("ogg") || e.equals("wav")
+                        || e.equals("png") || e.equals("jpg") || e.equals("jpeg")){
+                        try{ f.copyTo(dest.child(f.name())); }catch(Throwable ignored){}
+                    }
+                }
+                sets++;
+            }
+        }
+        Fi sk = osu.child("Skins");
+        if(sk.exists()){
+            for(Fi skin : sk.list()){
+                if(!skin.isDirectory()) continue;
+                Fi dest = OsuSkin.skinsDir().child(skin.name());
+                if(dest.exists()) continue;
+                dest.mkdirs();
+                for(Fi f : skin.list()){
+                    if(f.isDirectory()) continue;
+                    String e = f.extension().toLowerCase();
+                    if(e.equals("png") || e.equals("wav") || e.equals("mp3") || e.equals("ogg") || e.equals("ini")){
+                        try{ f.copyTo(dest.child(f.name())); }catch(Throwable ignored){}
+                    }
+                }
+                skins++;
+            }
+        }
+        OsuSkin.getAvailableSkins();
+        scan();
+        rebuild();
+        ui.showInfo("Imported: " + sets + " maps, " + skins + " skins");
     }
 
     void buildUI(){
@@ -95,7 +164,12 @@ public class OsuSelect extends Table{
             search.add(field).width(400f).height(45f);
         }).padLeft(20f);
 
-        topBar.add().growX();
+        //topBar.button("Skin editor", () -> {
+        //    close();
+        //    new osu.ui.OsuSkinEditor(this::open).open();
+        //}).size(160f, 45f).padRight(8f);
+
+        topBar.button("Scan osu!", Icon.folder, this::scanOsuFolder).size(160f, 45f).padRight(8f);
 
         topBar.button("Import .osz", Icon.download, () ->
             FileChooser.open("osz").title("Import beatmap").submit(this::importOsz)
@@ -254,8 +328,6 @@ public class OsuSelect extends Table{
 
             final boolean selected = set.equals(selectedSet);
 
-            // ВАЖНО: используем Styles.flatTogglet + checked() вместо setColor!
-            // Это даёт непрозрачную кнопку с нормальным визуальным состоянием.
             carousel.button(t -> {
                 t.left();
                 t.table(info -> {
@@ -280,7 +352,6 @@ public class OsuSelect extends Table{
         }
     }
 
-    /** Экранирование квадратных скобок дляmarkup-форматирования Mindustry */
     static String escape(String s){
         return s == null ? "" : s.replace("[", "[[");
     }
@@ -308,7 +379,6 @@ public class OsuSelect extends Table{
             final int diffIdx = i;
             final Color starColor = getStarColor(b.starRating);
 
-            // Та же схема: flatTogglet + checked, БЕЗ setColor
             diffPanel.button(t -> {
                 t.left();
                 t.table(info -> {
@@ -609,17 +679,6 @@ public class OsuSelect extends Table{
             v -> Core.settings.put("osu-sensitivity", (int)v)).width(340f).left().row();
 
         content.add().height(16f).row();
-
-        // --- Файлы ---
-        content.add("[accent]Files").left().row();
-        content.button("Open beatmaps folder", () -> {
-            Core.app.openURI(OsuData.beatmaps.file().getAbsolutePath());
-        }).size(300f, 48f).left().row();
-
-        content.button("Open skins folder", () -> {
-            OsuSkin.skinsDir().mkdirs();
-            Core.app.openURI(OsuSkin.skinsDir().file().getAbsolutePath());
-        }).size(300f, 48f).left().row();
 
         content.button("Reload skin", () -> OsuSkin.load()).size(300f, 48f).left().padTop(8f).row();
 

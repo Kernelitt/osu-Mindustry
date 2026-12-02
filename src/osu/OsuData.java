@@ -98,4 +98,6 @@ public class OsuData{
         out.write(v & 0xFF);
         out.write((v >> 8) & 0xFF);
     }
+
+    public static float arrowRotation(){ return Core.settings.getInt("osu-arrowrot", 0); }
 }
